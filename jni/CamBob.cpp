@@ -1,13 +1,13 @@
 // CamBob - balanceo de camara (caminar / correr / disparar) para GTA SA Android 2.00 (armeabi-v7a)
 // Requiere AML (Android Mod Loader) y su header <mod/amlmod.h>.
-// SIN COMPILAR NI PROBAR. Los simbolos y offsets marcados [VERIFICAR] hay que comprobarlos.
+// SIN PROBAR. Los simbolos y offsets marcados [VERIFICAR] hay que comprobarlos.
 #include <mod/amlmod.h>
 #include <mod/logger.h>
 #include <math.h>
 #include <time.h>
 #include <stdint.h>
 
-MYMODCFG(net.user.cambob, CamBob, 1.0, User)
+MYMOD(net.user.cambob, CamBob, 1.0, User)
 
 // ---------------- AJUSTES ----------------
 static const float WALK_AMP_Z = 0.010f, WALK_AMP_X = 0.008f, WALK_FREQ = 7.0f;
@@ -97,10 +97,10 @@ extern "C" void OnModLoad()
     pGTASA = aml->GetLib("libGTASA.so");
     hGTASA = aml->GetLibHandle("libGTASA.so");
 
-    pTheCamera    = aml->GetSym(hGTASA, "TheCamera");
+    pTheCamera    = (void*)aml->GetSym(hGTASA, "TheCamera");
     FindPlayerPed = (void*(*)(int))aml->GetSym(hGTASA, "_Z13FindPlayerPedi");
-    void* sProc   = aml->GetSym(hGTASA, "_ZN7CCamera7ProcessEv");
-    void* sFire   = aml->GetSym(hGTASA, "_ZN7CWeapon4FireEP4CPedP7CVectorS3_P7CEntityS3_S3_");
+    void* sProc   = (void*)aml->GetSym(hGTASA, "_ZN7CCamera7ProcessEv");
+    void* sFire   = (void*)aml->GetSym(hGTASA, "_ZN7CWeapon4FireEP4CPedP7CVectorS3_P7CEntityS3_S3_");
 
     logger->Info("TheCamera=%p FindPlayerPed=%p Process=%p Fire=%p", pTheCamera, FindPlayerPed, sProc, sFire);
 
