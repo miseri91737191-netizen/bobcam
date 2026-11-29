@@ -1,24 +1,26 @@
-// CamBob - balanceo de camara (caminar / correr / disparar) para GTA SA Android 2.00 (armeabi-v7a)
-// Requiere AML (Android Mod Loader) y su header <mod/amlmod.h>.
-// SIN PROBAR. Los simbolos y offsets marcados [VERIFICAR] hay que comprobarlos.
+// CamBob v3 - con archivo de diagnostico
 #include <mod/amlmod.h>
 #include <android/log.h>
+#include <stdio.h>
 #include <math.h>
 #include <time.h>
 #include <stdint.h>
 
-#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "CamBob", __VA_ARGS__)
-#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "CamBob", __VA_ARGS__)
+#define LOGFILE "/storage/emulated/0/Android/data/com.rockstargames.gtasa/files/CamBobLog.txt"
+static void Log(const char* fmt, ...) {
+    FILE* f = fopen(LOGFILE, "a");
+    if (!f) return;
+    va_list a; va_start(a, fmt); vfprintf(f, fmt, a); va_end(a);
+    fputc('\n', f); fclose(f);
+}
 
 MYMOD(net.user.cambob, CamBob, 1.0, User)
 
-// ---------------- AJUSTES ----------------
-static const float WALK_AMP_Z = 0.010f, WALK_AMP_X = 0.008f, WALK_FREQ = 7.0f;
-static const float RUN_AMP_Z  = 0.030f, RUN_AMP_X  = 0.020f, RUN_FREQ  = 11.0f;
-static const float KICK_AMP_Z = 0.060f, KICK_DECAY = 8.0f;
-static const float WALK_SPEED = 1.0f,   RUN_SPEED  = 4.5f;
+static const float WALK_AMP_Z = 0.05f, WALK_AMP_X = 0.04f, WALK_FREQ = 7.0f;
+static const float RUN_AMP_Z  = 0.15f, RUN_AMP_X  = 0.10f, RUN_FREQ  = 11.0f;
+static const float KICK_AMP_Z = 0.30f, KICK_DECAY = 8.0f;
+static const float WALK_SPEED = 1.0f,  RUN_SPEED  = 4.5f;
 
-// ---------------- OFFSETS [VERIFICAR] ----------------
 static const int OFF_MATRIX_PTR = 0x14;
 static const int OFF_MAT_RIGHT  = 0x00;
 static const int OFF_MAT_POS    = 0x30;
@@ -26,7 +28,6 @@ static const int OFF_MAT_POS    = 0x30;
 struct CVec { float x, y, z; };
 
 static void* hGTASA = nullptr;
-static uintptr_t pGTASA = 0;
 static void* pTheCamera = nullptr;
 static void* (*FindPlayerPed)(int) = nullptr;
 
@@ -34,15 +35,18 @@ static float g_phase = 0.f, g_kick = 0.f, g_speed = 0.f;
 static CVec  g_lastPos = {0,0,0};
 static double g_lastT = 0.0;
 static bool  g_hasLast = false;
+static int   g_frames = 0;
 
 static double Now() { timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 
-static CVec* MatPos(void* placeable) {
-    uintptr_t m = *(uintptr_t*)((uintptr_t)placeable + OFF_MATRIX_PTR);
+static CVec* MatPos(void* p) {
+    if (!p) return nullptr;
+    uintptr_t m = *(uintptr_t*)((uintptr_t)p + OFF_MATRIX_PTR);
     return m ? (CVec*)(m + OFF_MAT_POS) : nullptr;
 }
-static CVec* MatRight(void* placeable) {
-    uintptr_t m = *(uintptr_t*)((uintptr_t)placeable + OFF_MATRIX_PTR);
+static CVec* MatRight(void* p) {
+    if (!p) return nullptr;
+    uintptr_t m = *(uintptr_t*)((uintptr_t)p + OFF_MATRIX_PTR);
     return m ? (CVec*)(m + OFF_MAT_RIGHT) : nullptr;
 }
 
@@ -57,7 +61,7 @@ static void CCamera_Process_hook(void* self)
     g_lastT = t;
 
     void* ped = FindPlayerPed ? FindPlayerPed(0) : nullptr;
-    CVec* pp = ped ? MatPos(ped) : nullptr;
+    CVec* pp = MatPos(ped);
     if (pp) {
         if (g_hasLast) {
             float dx = pp->x - g_lastPos.x, dy = pp->y - g_lastPos.y;
@@ -84,6 +88,10 @@ static void CCamera_Process_hook(void* self)
         cp->y += cr->y * bobX;
         cp->z += bobZ;
     }
+
+    g_frames++;
+    if (g_frames == 300 || g_frames == 1800)
+        Log("frame %d: ped=%p pedpos=%p camMat=%p speed=%.2f", g_frames, ped, (void*)pp, (void*)cp, g_speed);
 }
 
 static bool (*CWeapon_Fire_orig)(void*, void*, void*, void*, void*, void*, void*) = nullptr;
@@ -96,17 +104,19 @@ static bool CWeapon_Fire_hook(void* self, void* shooter, void* a, void* b, void*
 
 extern "C" void OnModLoad()
 {
-    pGTASA = aml->GetLib("libGTASA.so");
+    Log("---- CamBob cargado ----");
     hGTASA = aml->GetLibHandle("libGTASA.so");
+    Log("hGTASA=%p", hGTASA);
 
     pTheCamera    = (void*)aml->GetSym(hGTASA, "TheCamera");
     FindPlayerPed = (void*(*)(int))aml->GetSym(hGTASA, "_Z13FindPlayerPedi");
     void* sProc   = (void*)aml->GetSym(hGTASA, "_ZN7CCamera7ProcessEv");
     void* sFire   = (void*)aml->GetSym(hGTASA, "_ZN7CWeapon4FireEP4CPedP7CVectorS3_P7CEntityS3_S3_");
 
-    LOGI("TheCamera=%p FindPlayerPed=%p Process=%p Fire=%p", pTheCamera, (void*)FindPlayerPed, sProc, sFire);
+    Log("TheCamera=%p FindPlayerPed=%p Process=%p Fire=%p", pTheCamera, (void*)FindPlayerPed, sProc, sFire);
 
-    if (!pTheCamera || !sProc) { LOGE("Faltan simbolos de camara: revisa con nm -D libGTASA.so"); return; }
+    if (!pTheCamera || !sProc) { Log("FALTAN SIMBOLOS DE CAMARA - el mod no hace nada"); return; }
     aml->Hook(sProc, (void*)CCamera_Process_hook, (void**)&CCamera_Process_orig);
     if (sFire) aml->Hook(sFire, (void*)CWeapon_Fire_hook, (void**)&CWeapon_Fire_orig);
+    Log("Hooks puestos");
 }
