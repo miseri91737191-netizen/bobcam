@@ -2,10 +2,13 @@
 // Requiere AML (Android Mod Loader) y su header <mod/amlmod.h>.
 // SIN PROBAR. Los simbolos y offsets marcados [VERIFICAR] hay que comprobarlos.
 #include <mod/amlmod.h>
-#include <mod/logger.h>
+#include <android/log.h>
 #include <math.h>
 #include <time.h>
 #include <stdint.h>
+
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "CamBob", __VA_ARGS__)
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "CamBob", __VA_ARGS__)
 
 MYMOD(net.user.cambob, CamBob, 1.0, User)
 
@@ -93,7 +96,6 @@ static bool CWeapon_Fire_hook(void* self, void* shooter, void* a, void* b, void*
 
 extern "C" void OnModLoad()
 {
-    logger->SetTag("CamBob");
     pGTASA = aml->GetLib("libGTASA.so");
     hGTASA = aml->GetLibHandle("libGTASA.so");
 
@@ -102,9 +104,9 @@ extern "C" void OnModLoad()
     void* sProc   = (void*)aml->GetSym(hGTASA, "_ZN7CCamera7ProcessEv");
     void* sFire   = (void*)aml->GetSym(hGTASA, "_ZN7CWeapon4FireEP4CPedP7CVectorS3_P7CEntityS3_S3_");
 
-    logger->Info("TheCamera=%p FindPlayerPed=%p Process=%p Fire=%p", pTheCamera, FindPlayerPed, sProc, sFire);
+    LOGI("TheCamera=%p FindPlayerPed=%p Process=%p Fire=%p", pTheCamera, (void*)FindPlayerPed, sProc, sFire);
 
-    if (!pTheCamera || !sProc) { logger->Error("Faltan simbolos de camara: revisa con nm -D libGTASA.so"); return; }
+    if (!pTheCamera || !sProc) { LOGE("Faltan simbolos de camara: revisa con nm -D libGTASA.so"); return; }
     aml->Hook(sProc, (void*)CCamera_Process_hook, (void**)&CCamera_Process_orig);
     if (sFire) aml->Hook(sFire, (void*)CWeapon_Fire_hook, (void**)&CWeapon_Fire_orig);
 }
