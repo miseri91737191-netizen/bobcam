@@ -1,12 +1,12 @@
 // CamBob v3 - con archivo de diagnostico
 #include <mod/amlmod.h>
 #include <android/log.h>
-#include <stdio.h>
+#include <stdarg.h>
 #include <math.h>
 #include <time.h>
 #include <stdint.h>
 
-#define LOGFILE "/storage/emulated/0/Android/data/com.rockstargames.gtasa/files/CamBobLog.txt"
+#define LOGFILE "/storage/emulated/0/Android_unprotected/data/com.rockstargames.gtasa/files/CamBobLog.txt"
 static void Log(const char* fmt, ...) {
     FILE* f = fopen(LOGFILE, "a");
     if (!f) return;
