@@ -1,17 +1,34 @@
-// CamBob v3 - con archivo de diagnostico
+// CamBob v4 - diagnostico en varias rutas
 #include <mod/amlmod.h>
 #include <android/log.h>
+#include <stdio.h>
 #include <stdarg.h>
 #include <math.h>
 #include <time.h>
 #include <stdint.h>
 
-#define LOGFILE "/storage/emulated/0/Android_unprotected/data/com.rockstargames.gtasa/files/CamBobLog.txt"
+static const char* LOGPATHS[] = {
+    "/storage/emulated/0/Android_unprotected/data/com.rockstargames.gtasa/mods/CamBobLog.txt",
+    "/storage/emulated/0/Android_unprotected/data/com.rockstargames.gtasa/files/CamBobLog.txt",
+    "/storage/emulated/0/Android/data/com.rockstargames.gtasa/files/CamBobLog.txt",
+    "/storage/emulated/0/CamBobLog.txt"
+};
+
 static void Log(const char* fmt, ...) {
-    FILE* f = fopen(LOGFILE, "a");
-    if (!f) return;
-    va_list a; va_start(a, fmt); vfprintf(f, fmt, a); va_end(a);
-    fputc('\n', f); fclose(f);
+    char buf[512];
+    va_list a; va_start(a, fmt);
+    vsnprintf(buf, sizeof(buf), fmt, a);
+    va_end(a);
+    __android_log_print(ANDROID_LOG_INFO, "CamBob", "%s", buf);
+    for (int i = 0; i < 4; i++) {
+        FILE* f = fopen(LOGPATHS[i], "a");
+        if (f) { fprintf(f, "%s\n", buf); fclose(f); }
+    }
+}
+
+// Se ejecuta apenas el juego carga el .so, antes que AML llame a OnModLoad
+__attribute__((constructor)) static void OnSoLoaded() {
+    Log("CamBob: .so cargado (constructor)");
 }
 
 MYMOD(net.user.cambob, CamBob, 1.0, User)
@@ -104,8 +121,8 @@ static bool CWeapon_Fire_hook(void* self, void* shooter, void* a, void* b, void*
 
 extern "C" void OnModLoad()
 {
-    Log("---- CamBob cargado ----");
-    hGTASA = aml->GetLibHandle("libGTASA.so");
+    Log("OnModLoad llamado por AML");
+    hGTASA = (void*)aml->GetLibHandle("libGTASA.so");
     Log("hGTASA=%p", hGTASA);
 
     pTheCamera    = (void*)aml->GetSym(hGTASA, "TheCamera");
